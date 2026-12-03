@@ -1,0 +1,224 @@
+@startuml
+title Crystal Cavern — diagrama de classes
+!pragma layout smetana
+set separator none
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "pt.uma.tpsi.ad.entities" {
+  abstract class AnimatedSprite {
+    # animator : Animator
+    # x : float
+    # y : float
+    # width : float
+    # height : float
+    - boundingBox : Rectangle
+    - collided : boolean
+    + create() : void
+    {abstract} + update(delta : float) : void
+    + render() : void
+    + collidedWith(other : AnimatedSprite) : boolean
+    + dispose() : void
+    + getX() : float
+    + getY() : float
+    + getBoundingBox() : Rectangle
+    + isCollided() : boolean
+    + setCollided(collided : boolean) : void
+    # setHitbox(left : float, bottom : float, width : float, height : float) : void
+    # updateBoundingBox() : void
+  }
+
+  class Player {
+    - worldWidth : float
+    - groundY : float
+    - velocityY : float
+    - onGround : boolean
+    - facingLeft : boolean
+    - lives : int
+    - score : int
+    - crystals : int
+    + update(delta : float) : void
+    + launchTool(source : Animator) : Tool
+    + reset() : void
+    + collectCrystal(points : int) : void
+    + addScore(points : int) : void
+    + takeDamage(damage : int) : void
+    + getLives() : int
+    + getScore() : int
+    + getCrystals() : int
+  }
+
+  abstract class FallingItem {
+    - speed : float
+    + update(delta : float) : void
+    + isOutsideScreen() : boolean
+    {abstract} + getOrder() : int
+    {abstract} + onPlayerCollision(player : Player) : void
+  }
+
+  class Crystal {
+    {static} ~ SIZE : float
+    {static} - SCORE : int
+    + getOrder() : int
+    + onPlayerCollision(player : Player) : void
+  }
+
+  class Rock {
+    {static} ~ SIZE : float
+    {static} - DAMAGE : int
+    + getOrder() : int
+    + onPlayerCollision(player : Player) : void
+  }
+
+  class Creature {
+    {static} ~ SIZE : float
+    {static} - DAMAGE : int
+    {static} - HIT_SCORE : int
+    + getOrder() : int
+    + onPlayerCollision(player : Player) : void
+    + onToolCollision(player : Player) : void
+  }
+
+  class Tool {
+    - velocityX : float
+    {static} - VERTICAL_SPEED : float
+    + update(delta : float) : void
+    + isOutsideScreen(worldWidth : float, worldHeight : float) : boolean
+  }
+
+  class ItemManager {
+    {static} - SPAWN_INTERVAL_MS : long
+    {static} - BY_TYPE : Comparator<FallingItem>
+    - items : List<FallingItem>
+    - random : Random
+    - crystalAnimation : Animator
+    - rockAnimation : Animator
+    - creatureAnimation : Animator
+    - spawnTimer : Timer
+    + create() : void
+    + startSpawning() : void
+    + stopSpawning() : void
+    + update(delta : float) : void
+    + resolveToolCollisions(tool : Tool, player : Player) : void
+    + resolvePlayerCollisions(player : Player) : void
+    + removeInactiveItems() : void
+    + render() : void
+    + clear() : void
+    + dispose() : void
+    - createRandomItem() : FallingItem
+    - addItem(item : FallingItem) : void
+  }
+}
+
+package "pt.uma.tpsi.ad.game" {
+  class Game {
+    {static} - CRYSTAL_TARGET : int
+    - batch : SpriteBatch
+    - viewport : FitViewport
+    - backgroundManagement : BackgroundManagement
+    - player : Player
+    - itemManager : ItemManager
+    - tools : List<Tool>
+    - toolAnimation : Animator
+    - hud : HUD
+    - state : GameState
+    - throwCooldown : float
+    + create() : void
+    + render() : void
+    + resize(width : int, height : int) : void
+    + pause() : void
+    + resume() : void
+    + dispose() : void
+    - update(delta : float) : void
+    - updateRound(delta : float) : void
+    - updateThrow(delta : float) : void
+    - updateTools(delta : float) : void
+    - startRound() : void
+    - finishRound(result : GameState) : void
+    - clearTools() : void
+  }
+
+  enum GameState {
+    RUNNING
+    VICTORY
+    DEFEAT
+  }
+
+  class Animator {
+    - batch : SpriteBatch
+    - source : Animator
+    - texture : Texture
+    - animation : Animation<TextureRegion>
+    - stateTime : float
+    - flip : boolean
+    + create() : void
+    + update(delta : float) : void
+    + render(x : float, y : float, width : float, height : float) : void
+    + setFlip(flip : boolean) : void
+    + reset() : void
+    + dispose() : void
+  }
+
+  class BackgroundManagement {
+    - background : Texture
+    - platform : Texture
+    - floorTile : TextureRegion
+    + render(batch : SpriteBatch) : void
+    + dispose() : void
+  }
+
+  class HUD {
+    - font : BitmapFont
+    - layout : GlyphLayout
+    - pixel : Texture
+    + render(batch : SpriteBatch, player : Player, target : int, state : GameState, worldWidth : float, worldHeight : float) : void
+    - drawResult(batch : SpriteBatch, state : GameState, centerX : float, centerY : float) : void
+    + dispose() : void
+  }
+}
+
+class "ApplicationAdapter" as ApplicationAdapter <<LibGDX>>
+class "Rectangle" as Rectangle <<LibGDX>>
+class "SpriteBatch" as SpriteBatch <<LibGDX>>
+class "BitmapFont" as BitmapFont <<LibGDX>>
+class "Timer" as Timer <<Java>>
+abstract class "TimerTask" as TimerTask <<Java>>
+interface "Comparator<FallingItem>" as ItemComparator <<Java>>
+class "Lwjgl3Launcher" as Lwjgl3Launcher <<LWJGL3>> {
+  {static} + main(args : String[]) : void
+}
+
+ApplicationAdapter <|-- Game
+AnimatedSprite <|-- Player
+AnimatedSprite <|-- FallingItem
+AnimatedSprite <|-- Tool
+FallingItem <|-- Crystal
+FallingItem <|-- Rock
+FallingItem <|-- Creature
+
+Game "1" *-- "1" Player
+Game "1" *-- "1" ItemManager
+Game "1" *-- "0..*" Tool
+Game "1" *-- "1" BackgroundManagement
+Game "1" *-- "1" HUD
+Game "1" *-- "1" Animator : toolAnimation
+Game "1" *-- "1" SpriteBatch
+Game --> GameState
+ItemManager "1" *-- "0..*" FallingItem : items
+ItemManager "1" *-- "3" Animator : animações das quedas
+ItemManager "1" *-- "0..1" Timer : spawnTimer
+ItemManager ..> TimerTask : agenda tarefa anónima
+ItemManager ..> ItemComparator : ordena por tipo
+ItemManager ..> Tool : testa impacto
+ItemManager ..> Creature : identifica e pontua impacto
+AnimatedSprite "1" *-- "1" Animator
+AnimatedSprite "1" *-- "1" Rectangle
+Animator --> "0..1" Animator : source
+Animator --> "1" SpriteBatch : emprestado
+HUD "1" *-- "1" BitmapFont
+HUD ..> Player : lê estatísticas
+HUD ..> GameState : apresenta resultado
+FallingItem ..> Player : aplica contacto
+Player ..> Tool : cria
+Lwjgl3Launcher ..> Game : cria e entrega ao backend
+@enduml
